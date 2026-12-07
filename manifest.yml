@@ -3,40 +3,72 @@ modules:
     - key: payment-ops-panel
       resource: panel
       resolver:
-        function: panel-resolver
+        function: main-resolver
       render: native
       title: Payment Ops Copilot
       icon: resource:icons;payment.svg
+
+  jira:globalPage:
+    - key: payment-risk-board
+      resource: board
+      resolver:
+        function: main-resolver
+      render: native
+      title: Payment risk
+      icon: resource:icons;payment.svg
+
+  jira:adminPage:
+    - key: payment-ops-settings
+      resource: settings
+      resolver:
+        function: main-resolver
+      render: native
+      title: Payment Ops Copilot
+
+  trigger:
+    - key: triage-on-create
+      function: triage-fn
+      events:
+        - avi:jira:created:issue
+
+  webtrigger:
+    - key: stripe-webhook
+      function: stripe-webhook-fn
+      response:
+        type: dynamic
 
   rovo:agent:
     - key: payment-ops-agent
       name: Payment Ops Copilot
       description: Explains what happened to a payment on a support ticket, using the
-        payment's event timeline and the team's support policy.
+        payment's event timeline and the team's support policy, and finds open
+        tickets with payment problems.
       prompt: resource:prompts;agent-prompt.md
       conversationStarters:
         - What happened to the payment on this ticket?
-        - Does the timeline show a duplicate payment?
-        - What does our support policy say for this ticket?
+        - Which open tickets have payment problems?
+        - Draft a reply to the customer on this ticket.
       actions:
         - get-payment-timeline
         - get-safe-actions
         - log-decision
+        - find-payment-risks
 
   action:
     - key: get-payment-timeline
       name: Get payment timeline
       function: action-timeline
       actionVerb: GET
-      description: Returns the payment's state, event history, duplicate webhooks,
-        anomalies and other payments for the same invoice.
+      description: Returns a plain-English summary of what happened to the payment, its
+        state, event history, duplicate webhooks, anomalies and other payments for the
+        same invoice.
       inputs:
         paymentReference:
           title: Payment reference
           type: string
           required: true
-          description: Payment reference such as PAY-1002, usually found in the ticket
-            summary or description.
+          description: Payment reference such as PAY-1002 or a Stripe id such as
+            pi_3Qx..., usually found in the ticket summary or description.
     - key: get-safe-actions
       name: Get support policy
       function: action-safe-actions
@@ -48,13 +80,14 @@ modules:
           title: Payment reference
           type: string
           required: true
-          description: Payment reference such as PAY-1002.
+          description: Payment reference such as PAY-1002 or a Stripe id such as
+            pi_3Qx....
     - key: log-decision
       name: Add summary comment
       function: action-log-decision
       actionVerb: CREATE
-      description: Adds a comment to the Jira issue summarising the findings and the
-        policy reason.
+      description: Adds an internal note to the Jira issue summarising the findings and
+        the policy reason. The customer cannot see it.
       inputs:
         issueKey:
           title: Issue key
@@ -65,21 +98,45 @@ modules:
           title: Payment reference
           type: string
           required: true
-          description: Payment reference such as PAY-1002.
+          description: Payment reference such as PAY-1002 or a Stripe id such as
+            pi_3Qx....
+    - key: find-payment-risks
+      name: Find payment problems
+      function: action-find-risks
+      actionVerb: GET
+      description: Lists open support tickets that mention a payment and need action,
+        most urgent first, with the problem, the policy's next step and the money at
+        stake.
+      inputs:
+        focus:
+          title: Focus
+          type: string
+          required: false
+          description: Optional problem to focus on, such as double charges or disputes.
 
   function:
-    - key: panel-resolver
-      handler: index.panelHandler
+    - key: main-resolver
+      handler: index.handler
     - key: action-timeline
       handler: actions.getTimeline
     - key: action-safe-actions
       handler: actions.getSafeActions
     - key: action-log-decision
       handler: actions.logDecision
+    - key: action-find-risks
+      handler: actions.findPaymentRisks
+    - key: triage-fn
+      handler: triage.onIssueCreated
+    - key: stripe-webhook-fn
+      handler: webhook.stripeWebhook
 
 resources:
   - key: panel
     path: src/frontend/panel.jsx
+  - key: board
+    path: src/frontend/board.jsx
+  - key: settings
+    path: src/frontend/settings.jsx
   - key: prompts
     path: prompts
   - key: icons
@@ -91,6 +148,10 @@ permissions:
     - read:jira-work
     - write:jira-work
     - storage:app
+  external:
+    fetch:
+      backend:
+        - address: api.stripe.com
 
 app:
   runtime:

@@ -17,3 +17,4 @@ export const api = (() => {
 })();
 export const route = apiNs.route ?? apiNs.default?.route;
 export const Resolver = unwrap(resolverNs);
+export const webTrigger = apiNs.webTrigger ?? apiNs.default?.webTrigger;

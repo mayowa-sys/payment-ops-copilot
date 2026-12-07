@@ -49,3 +49,19 @@ export function providerOverrides(baseProvider, effects) {
   for (const [ref, evs] of Object.entries(effects.events)) events[ref] = [...baseProvider.getEvents(ref), ...evs];
   return { events, invoices: effects.invoices };
 }
+
+/**
+ * Everything the provider should see: demo scenarios, stored Stripe data, and the
+ * effects of actions taken from the panel, merged by payment reference.
+ */
+export function combinedOverrides(baseProvider, stripe, effects) {
+  const events = { ...stripe.events };
+  for (const [ref, evs] of Object.entries(effects.events)) {
+    events[ref] = [...(events[ref] ?? baseProvider.getEvents(ref)), ...evs];
+  }
+  return {
+    payments: stripe.payments,
+    events,
+    invoices: { ...stripe.invoices, ...effects.invoices },
+  };
+}

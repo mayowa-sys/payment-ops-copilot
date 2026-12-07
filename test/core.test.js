@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { replay, STATES } from '../src/core/payment.js';
 import { evaluate, assertAllowed, findDoubleCharges } from '../src/core/policy.js';
 import { createMockProvider } from '../src/core/mockProvider.js';
-import { buildContext, executeAction, extractReference, memoryStore } from '../src/core/service.js';
+import { buildContext, executeAction, extractReference, memoryStore, idempotencyKey } from '../src/core/service.js';
 
 const provider = createMockProvider();
 const NOW = new Date('2026-12-04T12:00:00Z');
@@ -115,8 +115,9 @@ test('refund above the refundable amount is blocked', () => {
 test('executeAction runs once per idempotency key', async () => {
   const store = memoryStore();
   const args = { reference: 'PAY-1002', action: 'refund', amount: 15000, actor: 'agent' };
-  const first = await executeAction(provider, store, args, NOW);
-  const second = await executeAction(provider, store, args, NOW);
+  const perform = async () => ({ simulated: true });
+  const first = await executeAction(provider, store, args, NOW, perform);
+  const second = await executeAction(provider, store, args, NOW, perform);
   assert.equal(first.replayed, false);
   assert.equal(second.replayed, true);
   assert.equal(first.simulated, true);
@@ -152,6 +153,6 @@ test('extractReference finds the payment reference in ticket text', () => {
 test('stored idempotency record holds no personal data', async () => {
   const store = memoryStore();
   await executeAction(createMockProvider(), store, { reference: 'PAY-1002', action: 'refund', amount: 15000, actor: 'Jane Doe' });
-  const saved = await store.get('exec:v2:PAY-1002:refund:15000');
+  const saved = await store.get(idempotencyKey({ reference: 'PAY-1002', action: 'refund', amount: 15000 }));
   assert.equal(saved.actor, undefined);
 });

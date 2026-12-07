@@ -68,10 +68,10 @@ export function createMockProvider(overrides = {}) {
   const events = { ...EVENTS, ...(overrides.events ?? {}) };
   const invoices = { ...INVOICES, ...(overrides.invoices ?? {}) };
   return {
-    getPayment: (ref) => payments[ref] ?? null,
+    getPayment: (ref) => (payments[ref] ? { source: 'demo', ...payments[ref] } : null),
     getEvents: (ref) => [...(events[ref] ?? [])],
     getInvoice: (id) => invoices[id] ?? null,
-    paymentsForInvoice: (invoiceId) => Object.values(payments).filter((p) => p.invoiceId === invoiceId),
+    paymentsForInvoice: (invoiceId) => Object.values(payments).filter((p) => p.invoiceId === invoiceId).map((p) => ({ source: 'demo', ...p })),
     references: () => Object.keys(payments),
   };
 }

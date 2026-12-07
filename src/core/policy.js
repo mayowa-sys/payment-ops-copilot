@@ -5,6 +5,7 @@
 // agent (or a judge) can see why something was blocked.
 
 import { STATES as S, netCaptured, isHardDecline } from './payment.js';
+import { fmt } from './money.js';
 
 export const MAX_ATTEMPTS = 4;
 // Minimum wait between charge attempts, by attempt number (1-based), in hours.
@@ -70,14 +71,14 @@ export function evaluate(payment, { siblings = [payment], invoice = null, now = 
   } else if (remaining <= 0) {
     decisions.push(block('refund', 'Nothing left to refund.'));
   } else if (duplicates.includes(payment.reference)) {
-    decisions.push(allow('refund', `Duplicate charge for invoice ${payment.invoiceId}. Refund the full ${remaining}.`, { maxAmount: remaining, recommendedAmount: remaining }));
+    decisions.push(allow('refund', `Duplicate charge for invoice ${payment.invoiceId}. Refund the full ${fmt(remaining, payment.currency)}.`, { maxAmount: remaining, recommendedAmount: remaining }));
   } else {
-    decisions.push(allow('refund', `Up to ${remaining} ${payment.currency} can be refunded. Needs a customer-facing reason.`, { maxAmount: remaining }));
+    decisions.push(allow('refund', `Up to ${fmt(remaining, payment.currency)} can be refunded. Needs a customer-facing reason.`, { maxAmount: remaining }));
   }
 
   // --- invoice sync ---
   if (invoice && remaining > 0 && payment.state !== S.DISPUTED && invoice.status !== 'paid') {
-    decisions.push(allow('mark_invoice_paid', `Provider captured ${payment.captured} but the billing system shows invoice ${payment.invoiceId} as "${invoice.status}". Sync it; do not charge again.`));
+    decisions.push(allow('mark_invoice_paid', `Provider captured ${fmt(payment.captured, payment.currency)} but the billing system shows invoice ${payment.invoiceId} as "${invoice.status}". Sync it; do not charge again.`));
   } else {
     decisions.push(block('mark_invoice_paid', invoice ? `Invoice is ${invoice.status}; nothing to sync.` : 'No invoice record found.'));
   }
