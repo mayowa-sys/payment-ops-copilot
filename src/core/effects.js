@@ -57,11 +57,26 @@ export function providerOverrides(baseProvider, effects) {
 export function combinedOverrides(baseProvider, stripe, effects) {
   const events = { ...stripe.events };
   for (const [ref, evs] of Object.entries(effects.events)) {
-    events[ref] = [...(events[ref] ?? baseProvider.getEvents(ref)), ...evs];
+    const known = events[ref] ?? baseProvider.getEvents(ref);
+    // Once the provider's webhook reports the same fact, the local placeholder steps aside.
+    const ids = new Set(known.map((e) => e.eventId));
+    events[ref] = [...known, ...evs.filter((e) => !ids.has(e.eventId))];
   }
   return {
     payments: stripe.payments,
     events,
     invoices: { ...stripe.invoices, ...effects.invoices },
+  };
+}
+
+/**
+ * After a refund is sent to Stripe, the payment is "refund pending" until Stripe's
+ * webhook confirms it, so the panel can't offer a second refund in the meantime.
+ * The event id matches the one the webhook produces (`${refundId}:requested`).
+ */
+export function pendingRefundEffect(record, refundId) {
+  return {
+    events: { [record.reference]: [{ eventId: `${refundId}:requested`, type: 'refund.requested', occurredAt: record.at, amount: record.amount }] },
+    invoices: {},
   };
 }

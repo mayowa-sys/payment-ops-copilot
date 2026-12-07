@@ -6,6 +6,8 @@
 
 Payment Ops Copilot rebuilds what really happened from the webhooks, tells the agent the safe next step in plain English, and makes every money-moving action run exactly once, from the button all the way to Stripe.
 
+![Payment Ops Copilot](docs/assets/cover.png)
+
 ## What it does
 
 | | |
@@ -22,6 +24,8 @@ Payment Ops Copilot rebuilds what really happened from the webhooks, tells the a
 Without Stripe, everything runs on six built-in demo scenarios, so the app works the moment it's installed.
 
 ## How it's built
+
+![Architecture](docs/assets/architecture.png)
 
 ```
 src/core/            Forge-independent, fully tested
@@ -46,7 +50,7 @@ scripts/
   simulate-stripe.mjs sends signed Stripe-format events (no Stripe account needed)
 ```
 
-The core has no Forge dependency: 39 tests with `node --test`, covering concurrent clicks, failed provider calls, signature tampering and replay, Stripe event mapping, out-of-order disputes and the board's arithmetic.
+The core has no Forge dependency: 42 tests with `node --test`, covering concurrent clicks, failed provider calls, customer-reply rules, signature tampering and replay, Stripe event mapping, out-of-order disputes and the board's arithmetic.
 
 ```bash
 npm test

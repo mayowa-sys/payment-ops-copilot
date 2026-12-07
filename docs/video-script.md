@@ -34,11 +34,11 @@ Open **Payment risk**.
 1. On TALLY-1, ask: "What happened to the payment on this ticket? Can you refund it?"
 > It explains, quotes the policy, and sends me to the panel. The agent can't move money, by design. The LLM explains; tested code decides.
 2. Ask: "Which open tickets have payment problems?" (it ranks the queue).
-3. Ask: "Draft a reply to the customer." (a short reply with no internal jargon).
+3. Ask: "Draft a reply to the customer." (a short reply with no internal jargon; point out it says the refund is on its way, not done, because the rules come from the payment's real state).
 
 ## 3:55–4:15 — How it's built and close
 Show the repo README briefly.
-> Forge triggers, a web trigger with Stripe signature verification, atomic idempotency in Forge KVS, and a core with 40 tests. Payment Ops Copilot: the facts from the webhooks, the policy in plain English, and refunds that happen once. Thanks for watching.
+> Forge triggers, a web trigger with Stripe signature verification, atomic idempotency in Forge KVS, and a core with 42 tests. Payment Ops Copilot: the facts from the webhooks, the policy in plain English, and refunds that happen once. Thanks for watching.
 
 ## If Stripe isn't connected
 Use the built-in scenarios instead: TALLY-1 (double charge, refund is simulated), TALLY-3, TALLY-4, TALLY-5. For the live-triage moment, create "Customer wants a refund for PAY-1002".

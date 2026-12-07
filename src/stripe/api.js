@@ -19,10 +19,10 @@ async function stripe(path, key, { method = 'GET', form, idempotencyKey } = {}) 
   return json;
 }
 
-export async function refundPayment(key, { stripeId, amount, currency, idempotencyKey }) {
+export async function refundPayment(key, { stripeId, amount, currency, idempotencyKey, reason = 'requested_by_customer' }) {
   const r = await stripe('refunds', key, {
     method: 'POST',
-    form: { payment_intent: stripeId, amount: String(toMinor(amount, currency)), reason: 'duplicate' },
+    form: { payment_intent: stripeId, amount: String(toMinor(amount, currency)), reason },
     idempotencyKey,
   });
   return { stripeObject: r.id, stripeStatus: r.status };

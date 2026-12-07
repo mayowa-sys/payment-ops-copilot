@@ -130,3 +130,44 @@ export function rankTickets(rows) {
   }
   return { tickets: ranked, needsAction: ranked.filter((r) => r.severity < SEVERITY.none).length, atStake };
 }
+
+/**
+ * What a customer reply may and may not say, from the facts. The agent writes the
+ * words; these rules keep it from promising what hasn't happened.
+ */
+export function replyRules(ctx) {
+  if (!ctx?.found) return null;
+  const p = ctx.payment;
+  const m = (n) => fmt(n, p.currency);
+  const never = [
+    'Do not mention decline codes, webhooks, internal policy, payment references other than the invoice, or other customers.',
+  ];
+  const rule = (mustSay, mustNotSay = []) => ({ mustSay, mustNotSay: [...mustNotSay, ...never] });
+
+  if (p.state === S.REFUND_PENDING) {
+    return rule([`A refund of ${m(p.refunded || ctx.recommendation.amount || p.captured)} has been requested and is being confirmed by the payment provider.`, 'Banks usually show refunds within 5–10 business days.'], ['Do not say the money is already back in their account.']);
+  }
+  if (p.state === S.REFUNDED || p.state === S.PARTIALLY_REFUNDED) {
+    const at = p.history.filter((h) => h.event === 'refund.succeeded').at(-1)?.at;
+    return rule([`A refund of ${m(p.refunded)} was issued${at ? ` on ${at.slice(0, 10)}` : ''}.`, 'Banks usually show refunds within 5–10 business days.']);
+  }
+  if (ctx.flags.includes('double_charge')) {
+    return rule(
+      [`Confirm they were charged twice for invoice ${p.invoiceId} and that the duplicate ${m(p.captured)} will be refunded.`, 'Say you will confirm once the refund is issued.'],
+      ['No refund has been made yet: do not say it has been refunded, is being processed now, or give a date.'],
+    );
+  }
+  if (p.state === S.DISPUTED) {
+    return rule(['Explain that their bank has opened a dispute about this payment and the bank will decide the outcome.'], ['Do not offer or promise a refund while the dispute is open.']);
+  }
+  if (p.state === S.FAILED_HARD) {
+    return rule(['Say the payment could not be completed with this card and ask them to use a different card or payment method.'], ['Do not say the card was reported stolen or lost, and do not say you will retry this card.']);
+  }
+  if (p.state === S.FAILED_SOFT) {
+    return rule(['Say the payment was declined by their bank, suggest checking the balance or using another card, and say a retry will be attempted later.'], ['Do not give an exact retry time.']);
+  }
+  if (ctx.recommendation.action === 'mark_invoice_paid') {
+    return rule([`Confirm the payment of ${m(p.captured)} was received and that invoice ${p.invoiceId} will be marked as paid.`, 'Say they will not be charged again for it.']);
+  }
+  return rule([`Confirm the payment of ${m(p.captured)} for invoice ${p.invoiceId} went through once and nothing more is needed.`]);
+}

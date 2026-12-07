@@ -3,6 +3,7 @@
 import { resolveReference } from './core/service.js';
 import { fmt } from './core/money.js';
 import { contextFor, riskBoard } from './data.js';
+import { replyRules } from './core/narrative.js';
 import { readIssue, addInternalComment } from './jira.js';
 import { recommendationComment } from './adf.js';
 
@@ -41,6 +42,7 @@ export async function getTimeline(payload) {
     ticketPaymentReference: payment.reference,
     dataSource: ctx.source === 'stripe' ? 'Stripe test mode (live webhooks)' : 'demo data',
     whatHappened: ctx.summary,
+    customerReplyRules: replyRules(ctx),
     state: payment.state,
     amount: money(ctx, payment.amount),
     captured: money(ctx, payment.captured),

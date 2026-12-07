@@ -2,7 +2,7 @@
 import { Resolver, webTrigger } from './forge-interop.js';
 import { kvs } from '@forge/kvs';
 import { buildContext, executeAction, extractReference } from './core/service.js';
-import { EFFECTS_KEY, effectsFor, mergeEffects } from './core/effects.js';
+import { EFFECTS_KEY, effectsFor, mergeEffects, pendingRefundEffect } from './core/effects.js';
 import { auditComment } from './adf.js';
 import { currentProvider, loadEffects, riskBoard } from './data.js';
 import { readIssue, addInternalComment, actorName } from './jira.js';
@@ -31,7 +31,11 @@ async function perform(record, ctx) {
   const key = ctx.source === 'stripe' && ['refund', 'retry_charge'].includes(record.action) ? await stripeApiKey() : null;
   if (key) {
     const args = { stripeId: ctx.stripeId, amount: record.amount, currency: record.currency, idempotencyKey: record.key };
-    return record.action === 'refund' ? refundPayment(key, args) : retryPayment(key, args);
+    if (record.action === 'retry_charge') return retryPayment(key, args);
+    const reason = ctx.flags.includes('double_charge') ? 'duplicate' : 'requested_by_customer';
+    const out = await refundPayment(key, { ...args, reason });
+    await kvs.set(EFFECTS_KEY, mergeEffects(await loadEffects(), pendingRefundEffect(record, out.stripeObject)));
+    return out;
   }
   // No Stripe key (or a demo payment): apply what the provider would report back.
   await kvs.set(EFFECTS_KEY, mergeEffects(await loadEffects(), effectsFor(record, ctx)));

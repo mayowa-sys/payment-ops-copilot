@@ -1,0 +1,34 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}body{width:1500px;height:1000px;font-family:-apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif;background:#f8fafc;color:#0f172a;padding:60px 70px}
+h1{font-size:46px;font-weight:800;letter-spacing:-.5px}p.sub{font-size:22px;color:#475569;margin-top:8px}
+.grid{display:grid;grid-template-columns:330px 60px 1fr 60px 330px;align-items:center;margin-top:46px}
+.box{background:#fff;border:2px solid #cbd5e1;border-radius:18px;padding:20px 22px}
+.box h3{font-size:24px;margin-bottom:8px}.box li{font-size:18px;color:#334155;line-height:1.45;margin-left:20px}
+.core{background:#eff6ff;border-color:#3b82f6}.core h3{color:#1d4ed8}
+.stripe{border-color:#635bff}.stripe h3{color:#635bff}
+.jira{border-color:#0c66e4}.jira h3{color:#0c66e4}
+.arrow{font-size:40px;color:#64748b;text-align:center}
+.stack{display:flex;flex-direction:column;gap:18px}
+.band{margin-top:34px;background:#0f172a;color:#e2e8f0;border-radius:18px;padding:22px 28px;font-size:21px;line-height:1.5}
+.band b{color:#93c5fd}
+</style></head><body>
+<h1>How Payment Ops Copilot works</h1>
+<p class="sub">The model explains. Tested code decides. Every money-moving action runs exactly once.</p>
+<div class="grid">
+<div class="stack">
+<div class="box stripe"><h3>Stripe (test mode)</h3><ul><li>Signed webhooks</li><li>Refunds API</li></ul></div>
+<div class="box"><h3>Built-in demo data</h3><ul><li>Six real-world scenarios</li></ul></div>
+</div>
+<div class="arrow">→</div>
+<div class="stack">
+<div class="box"><h3>Forge web trigger</h3><ul><li>HMAC-SHA256 signature check, 5-min replay window</li><li>Live-mode events refused</li><li>Each delivery stored on its own key (no races)</li></ul></div>
+<div class="box core"><h3>Core (no Forge dependency · 42 tests)</h3><ul><li>Replay: dedupe, reorder, state machine, anomalies</li><li>Policy: allow / block with a plain-English reason</li><li>Exactly-once: atomic claim (KVS FAIL_IF_EXISTS) → provider call with the same Idempotency-Key → release on failure</li><li>Narrative, triage labels, customer-reply rules</li></ul></div>
+</div>
+<div class="arrow">→</div>
+<div class="stack">
+<div class="box jira"><h3>Jira Service Management</h3><ul><li>Auto-triage on create</li><li>Issue panel + actions</li><li>Payment risk board</li><li>Internal notes only</li></ul></div>
+<div class="box jira"><h3>Rovo agent</h3><ul><li>Timeline, policy, queue</li><li>Reply drafts within rules</li><li>Cannot move money</li></ul></div>
+</div>
+</div>
+<div class="band"><b>Closed loop:</b> Refund in the panel → Stripe refund with our idempotency key → Stripe's <code>refund.updated</code> webhook → internal note on every open ticket about that payment.</div>
+</body></html>

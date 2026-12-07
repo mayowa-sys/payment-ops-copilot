@@ -189,3 +189,39 @@ test('no customer name from Stripe metadata is kept', () => {
   assert.equal(n.payment.customer, 'Stripe customer');
   assert.ok(!JSON.stringify(n).includes('Ada'));
 });
+
+test('a refund sent to Stripe blocks a second refund until the webhook arrives, then counts once', async () => {
+  const { pendingRefundEffect } = await import('../src/core/effects.js');
+  const p = pi('pi_H1234567890', { metadata: { reference: 'PAY-7801', invoice: 'INV-708' } });
+  const paid = [evt('evt_h1', 'payment_intent.succeeded', p, T)];
+  const record = { reference: 'PAY-7801', amount: 49, at: new Date((T + 5) * 1000).toISOString() };
+  const effects = pendingRefundEffect(record, 're_H1');
+  const build = (events) => {
+    const payments = {};
+    const byIntent = {};
+    for (const e of events) {
+      const n = normalizeStripeEvent(e);
+      if (n.payment) payments[n.paymentIntentId] = n.payment;
+      (byIntent[n.paymentIntentId] ??= []).push(...n.events);
+    }
+    return createMockProvider(combinedOverrides(base, stripeOverrides(Object.values(payments), byIntent), effects));
+  };
+  const pending = buildContext(build(paid), 'PAY-7801', NOW);
+  assert.equal(pending.payment.state, 'refund_pending');
+  assert.equal(pending.decisions.find((d) => d.action === 'refund').allowed, false);
+
+  const refund = { id: 're_H1', object: 'refund', amount: 4900, currency: 'usd', created: T + 5, status: 'succeeded', payment_intent: p.id };
+  const confirmed = buildContext(build([...paid, evt('evt_h2', 'refund.updated', refund, T + 8)]), 'PAY-7801', NOW);
+  assert.equal(confirmed.payment.state, 'refunded');
+  assert.equal(confirmed.payment.refunded, 49);
+  assert.equal(confirmed.payment.duplicateEvents.length, 0);
+});
+
+test('reply rules never let the agent promise a refund that has not happened', async () => {
+  const { replyRules } = await import('../src/core/narrative.js');
+  const dbl = replyRules(buildContext(base, 'PAY-1002', NOW));
+  assert.match(dbl.mustNotSay.join(' '), /No refund has been made yet/);
+  assert.match(replyRules(buildContext(base, 'PAY-4001', NOW)).mustNotSay.join(' '), /Do not offer or promise a refund/);
+  assert.match(replyRules(buildContext(base, 'PAY-3001', NOW)).mustNotSay.join(' '), /stolen/);
+  assert.match(replyRules(buildContext(base, 'PAY-5001', NOW)).mustSay.join(' '), /will not be charged again/);
+});

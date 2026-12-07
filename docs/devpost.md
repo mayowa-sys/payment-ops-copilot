@@ -14,17 +14,18 @@ I build payment-recovery systems in Lagos. The costliest mistakes I've seen were
 - **Exactly-once, end to end.** Every action atomically claims an idempotency key in Forge KVS, so two simultaneous clicks can't both run. The same key goes to Stripe as `Idempotency-Key`, so even a retried network call can't refund twice.
 - **Real Stripe data.** A Forge web trigger receives Stripe test-mode webhooks, verifies their signatures, refuses live mode, and rebuilds each payment through the same state machine. When Stripe confirms a refund or reports a dispute, the ticket gets an internal update.
 - **Payment risk board:** every open payment ticket, most urgent first, with the money at stake.
-- **Rovo agent:** explains a ticket, finds problem tickets across the queue, drafts a customer reply and adds internal notes. It cannot move money. People click the panel's buttons, which apply the policy again.
+- **Rovo agent:** explains a ticket, finds problem tickets across the queue, drafts a customer reply and adds internal notes. Replies follow rules computed from the payment's real state (for example, never "you've been refunded" before Stripe confirms it). It cannot move money. People click the panel's buttons, which apply the policy again.
 
 ## How we built it
 - Forge: Jira issue panel, global page and admin page (UI Kit), an issue-created trigger, a web trigger for Stripe, Forge KVS (atomic `FAIL_IF_EXISTS` claims, encrypted secrets), and a Rovo agent with four actions.
-- A Forge-independent core in JavaScript: payment state machine, webhook replay with dedupe and ordering, policy engine, narrative and triage. 40 tests with `node --test`, including concurrent clicks, failed provider calls, signature tampering and replay, and out-of-order Stripe disputes.
+- A Forge-independent core in JavaScript: payment state machine, webhook replay with dedupe and ordering, policy engine, narrative and triage. 42 tests with `node --test`, including concurrent clicks, customer-reply rules, failed provider calls, signature tampering and replay, and out-of-order Stripe disputes.
 - Stripe: signature verification written from the spec (HMAC-SHA256, constant-time compare, replay window), a mapper from Stripe events to provider-neutral events, and refunds through Stripe's API.
 
 ## Challenges
 - **Rovo's model guessed the wrong payment.** On a double-charge ticket it kept looking up the *other* charge on the same invoice. Prompting didn't fix it, so the actions now read the ticket and correct the reference, and tell the model when they did.
 - **Stripe restates facts.** `refund.created` and `refund.updated` both say "a refund was requested". Event ids are derived from Stripe's object ids, so the replay counts that fact once and reports the restatement as a duplicate.
 - **JSM comments are public by default** when created through the API. Every comment the app writes is marked internal.
+- **The agent promised refunds that hadn't happened.** An early reply draft told a customer the duplicate charge "has been refunded". The timeline action now returns deterministic must-say / must-not-say rules for the payment's state, and the prompt requires following them.
 - **Check-then-write isn't exactly-once.** The first version checked the key and then wrote it; two clicks in the same millisecond could both pass. It now claims the key atomically and releases it only if the provider call fails.
 
 ## Accomplishments
@@ -46,3 +47,7 @@ Keeping money-moving decisions out of the model made the agent simpler to build 
 
 ## Built with
 forge, jira-service-management, rovo, stripe, javascript, react, atlassian-ui-kit
+
+## Gallery images
+- `docs/assets/cover.png` (cover)
+- `docs/assets/architecture.png` (how it works)
