@@ -1,6 +1,5 @@
 // Resolver for the Jira issue panel.
-import Resolver from '@forge/resolver';
-import api, { route } from '@forge/api';
+import { api, route, Resolver } from './forge-interop.js';
 import { kvs } from '@forge/kvs';
 import { createMockProvider } from './core/mockProvider.js';
 import { buildContext, executeAction, extractReference } from './core/service.js';

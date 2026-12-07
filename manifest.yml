@@ -11,12 +11,13 @@ modules:
   rovo:agent:
     - key: payment-ops-agent
       name: Payment Ops Copilot
-      description: Investigates payment support tickets and recommends the next safe action (refund, retry, sync, escalate).
+      description: Explains what happened to a payment on a support ticket, using the
+        payment's event timeline and the team's support policy.
       prompt: resource:prompts;agent-prompt.md
       conversationStarters:
-        - Was this customer charged twice?
-        - Why did this payment fail, and can we retry it?
-        - What is the safe next step for this ticket?
+        - What happened to the payment on this ticket?
+        - Does the timeline show a duplicate payment?
+        - What does our support policy say for this ticket?
       actions:
         - get-payment-timeline
         - get-safe-actions
@@ -27,18 +28,21 @@ modules:
       name: Get payment timeline
       function: action-timeline
       actionVerb: GET
-      description: Returns the payment's state, event history, duplicate webhooks, anomalies and other payments for the same invoice.
+      description: Returns the payment's state, event history, duplicate webhooks,
+        anomalies and other payments for the same invoice.
       inputs:
         paymentReference:
           title: Payment reference
           type: string
           required: true
-          description: Payment reference such as PAY-1002, usually found in the ticket summary or description.
+          description: Payment reference such as PAY-1002, usually found in the ticket
+            summary or description.
     - key: get-safe-actions
-      name: Get safe next actions
+      name: Get support policy
       function: action-safe-actions
       actionVerb: GET
-      description: Returns which support actions are allowed or blocked for a payment, with reasons, and the recommended next action.
+      description: Returns what the team's support policy allows for this payment,
+        with the policy reason for each item.
       inputs:
         paymentReference:
           title: Payment reference
@@ -46,10 +50,11 @@ modules:
           required: true
           description: Payment reference such as PAY-1002.
     - key: log-decision
-      name: Log decision on ticket
+      name: Add summary comment
       function: action-log-decision
       actionVerb: CREATE
-      description: Adds an audit comment to the Jira issue recording the agent's recommendation and the reason. Does not move money.
+      description: Adds a comment to the Jira issue summarising the findings and the
+        policy reason.
       inputs:
         issueKey:
           title: Issue key
@@ -89,5 +94,4 @@ permissions:
 app:
   runtime:
     name: nodejs22.x
-  # Replaced by `forge register` with your real app id.
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/18f847a3-300c-495f-a047-31ab926abb4a

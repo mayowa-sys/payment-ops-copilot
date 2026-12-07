@@ -1,6 +1,6 @@
 // Rovo agent actions. They read and explain; the only write is an audit comment.
 // Money-moving actions stay behind the panel's buttons, which go through the guardrails.
-import api, { route } from '@forge/api';
+import { api, route } from './forge-interop.js';
 import { createMockProvider } from './core/mockProvider.js';
 import { buildContext } from './core/service.js';
 import { recommendationComment } from './adf.js';
