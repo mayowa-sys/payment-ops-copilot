@@ -36,7 +36,7 @@ Keeping the money-moving decisions out of the model and in plain, tested code ma
 - A JSM queue view listing every ticket with a double-charge flag.
 
 ## Links
-- Repo: [add GitHub URL once public]
+- Repo: https://github.com/mayowa-sys/payment-ops-copilot
 - Install link: [from the developer console's Distribution page]
 - Video: [YouTube URL]
 
