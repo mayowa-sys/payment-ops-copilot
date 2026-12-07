@@ -61,7 +61,9 @@ export function buildContext(provider, reference, now = new Date()) {
   return ctx;
 }
 
-export const idempotencyKey = ({ reference, action, amount }) => `exec:v3:${reference}:${action}:${amount ?? ''}`;
+// Keyed on the provider's own payment id when there is one, so the key names the money
+// that moves, not the label a merchant put on it.
+export const idempotencyKey = ({ reference, stripeId, action, amount }) => `exec:v3:${stripeId || reference}:${action}:${amount ?? ''}`;
 
 /**
  * Runs an action exactly once.
@@ -78,7 +80,7 @@ export async function executeAction(provider, store, { reference, action, amount
   const ctx = buildContext(provider, reference, now);
   if (!ctx.found) throw new Error(`Unknown payment ${reference}`);
   const decision = assertAllowed(ctx, action, amount);
-  const key = idempotencyKey({ reference, action, amount });
+  const key = idempotencyKey({ reference, stripeId: ctx.stripeId, action, amount });
   const record = {
     key,
     reference,

@@ -73,3 +73,21 @@ test('a dispute stamped well before any capture is still reported as an anomaly'
   ];
   assert.deepEqual(alignToCapture(events), events);
 });
+
+import { stripeOverrides } from '../src/stripe/normalize.js';
+import { idempotencyKey } from '../src/core/service.js';
+
+test('a newer PaymentIntent with the same reference supersedes the old one', () => {
+  const old = { reference: 'PAY-8080', stripeId: 'pi_old', invoiceId: 'INV-8079', created: 100, amount: 80, currency: 'USD' };
+  const fresh = { reference: 'PAY-8080', stripeId: 'pi_new', invoiceId: 'INV-8079', created: 200, amount: 80, currency: 'USD' };
+  const o = stripeOverrides([fresh, old], { pi_old: [{ eventId: 're_1:requested', type: 'refund.requested' }], pi_new: [] });
+  assert.equal(o.payments['PAY-8080'].stripeId, 'pi_new');
+  assert.deepEqual(o.events['PAY-8080'], []);
+});
+
+test('the exactly-once key names the Stripe payment, not just the reference', () => {
+  const a = idempotencyKey({ reference: 'PAY-8080', stripeId: 'pi_old', action: 'refund', amount: 80 });
+  const b = idempotencyKey({ reference: 'PAY-8080', stripeId: 'pi_new', action: 'refund', amount: 80 });
+  assert.notEqual(a, b);
+  assert.equal(idempotencyKey({ reference: 'PAY-1002', action: 'refund', amount: 15000 }), 'exec:v3:PAY-1002:refund:15000');
+});

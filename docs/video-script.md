@@ -50,4 +50,5 @@ Show the repo README briefly.
 Use the built-in scenarios instead: TALLY-1 (double charge, refund is simulated), TALLY-3, TALLY-4, TALLY-5. For the live-triage moment, create "Customer wants a refund for PAY-1002".
 
 ## Reset before a retake
+Say "reset" to Claude: it resolves the open PAY-8080 ticket and, if PAY-8080 was refunded, runs `~/Movies/codegeist/new-double-charge.sh` for a fresh PAY-8079/PAY-8080. The newest payment with a reference is the current one, so every take uses the same words.
 Refunds happen once by design. For a second take of the refund, use TALLY-14. For more, run `stripe-seed.mjs` again for fresh payments. For the demo scenarios, ask Claude to reset the demo state.

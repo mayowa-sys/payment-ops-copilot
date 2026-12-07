@@ -27,6 +27,7 @@ export function paymentFromIntent(pi) {
   return {
     source: 'stripe',
     stripeId: pi.id,
+    created: Number(pi.created) || 0,
     reference: (md.reference || pi.id).trim(),
     invoiceId: md.invoice || idOf(pi.invoice) || pi.id,
     amount: toMajor(pi.amount, currency),
@@ -129,6 +130,14 @@ export function alignToCapture(events) {
  */
 export function stripeOverrides(payments, eventsByIntent) {
   const out = { payments: {}, events: {}, invoices: {} };
+  // If two PaymentIntents carry the same merchant reference, the newest one is that
+  // payment; older ones are superseded (a re-issued checkout, or a re-seeded test).
+  const latest = {};
+  for (const p of payments) {
+    const k = p.reference.toLowerCase();
+    if (!latest[k] || (p.created ?? 0) >= (latest[k].created ?? 0)) latest[k] = p;
+  }
+  payments = Object.values(latest);
   for (const p of payments) {
     out.payments[p.reference] = p;
     out.events[p.reference] = alignToCapture(eventsByIntent[p.stripeId] ?? []);
