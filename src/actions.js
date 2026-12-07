@@ -4,18 +4,21 @@ import { api, route } from './forge-interop.js';
 import { createMockProvider } from './core/mockProvider.js';
 import { buildContext } from './core/service.js';
 import { recommendationComment } from './adf.js';
+import { kvs } from '@forge/kvs';
+import { EFFECTS_KEY, emptyEffects, providerOverrides } from './core/effects.js';
 
-const provider = createMockProvider();
+const baseProvider = createMockProvider();
 
-function contextFor(payload) {
+async function contextFor(payload) {
   const ref = String(payload?.paymentReference ?? '').trim().toUpperCase();
-  const ctx = buildContext(provider, ref);
+  const effects = (await kvs.get(EFFECTS_KEY)) ?? emptyEffects();
+  const ctx = buildContext(createMockProvider(providerOverrides(baseProvider, effects)), ref);
   if (!ctx.found) return { error: `No payment found for "${ref}". Ask the user for the PAY-xxxx reference.` };
   return ctx;
 }
 
 export async function getTimeline(payload) {
-  const ctx = contextFor(payload);
+  const ctx = await contextFor(payload);
   if (ctx.error) return ctx;
   const { payment, siblings, flags, invoice } = ctx;
   return {
@@ -37,13 +40,13 @@ export async function getTimeline(payload) {
 }
 
 export async function getSafeActions(payload) {
-  const ctx = contextFor(payload);
+  const ctx = await contextFor(payload);
   if (ctx.error) return ctx;
   return { reference: ctx.reference, recommendation: ctx.recommendation, decisions: ctx.decisions, flags: ctx.flags };
 }
 
 export async function logDecision(payload) {
-  const ctx = contextFor(payload);
+  const ctx = await contextFor(payload);
   if (ctx.error) return ctx;
   const issueKey = String(payload?.issueKey ?? '').trim();
   const res = await api

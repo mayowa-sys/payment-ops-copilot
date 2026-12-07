@@ -51,6 +51,7 @@ function App() {
       const amount = action === 'refund' ? Number(refundAmount) : undefined;
       const r = await invoke('executeAction', { reference: ctx.reference, action, amount });
       setResult({ ok: true, text: r.replayed ? `Already done earlier (${r.at}). Not repeated.` : `Done: ${r.reason}` });
+      await load();
     } catch (e) {
       setResult({ ok: false, text: String(e?.message ?? e) });
     } finally {

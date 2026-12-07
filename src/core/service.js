@@ -37,7 +37,7 @@ export function buildContext(provider, reference, now = new Date()) {
 export async function executeAction(provider, store, { reference, action, amount, actor }, now = new Date()) {
   const ctx = buildContext(provider, reference, now);
   if (!ctx.found) throw new Error(`Unknown payment ${reference}`);
-  const key = `exec:${reference}:${action}:${amount ?? ''}`;
+  const key = `exec:v2:${reference}:${action}:${amount ?? ''}`;
   const previous = await store.get(key);
   if (previous) return { ...previous, replayed: true };
 
