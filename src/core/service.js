@@ -56,13 +56,13 @@ export async function executeAction(provider, store, { reference, action, amount
     reference,
     action,
     amount: amount ?? null,
-    actor: actor ?? 'unknown',
     at: now.toISOString(),
     reason: decision.reason,
     simulated: true, // the demo never moves real money
   };
+  // The actor's name goes into the Jira audit comment only; it is not kept in app storage.
   await store.set(key, record);
-  return { ...record, replayed: false };
+  return { ...record, actor: actor ?? 'unknown', replayed: false };
 }
 
 export function memoryStore() {

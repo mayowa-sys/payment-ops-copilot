@@ -38,7 +38,7 @@ Click **Mark invoice paid**, show the invoice status change.
 
 ## 3:40–4:10 — How it's built (slide or the repo)
 - Forge: Jira issue panel (UI Kit), Rovo agent with 3 actions, Forge KVS for idempotency and audit.
-- Core is plain JavaScript with no Forge dependency: a payment state machine, webhook replay with dedupe and ordering, and a policy engine. 22 tests.
+- Core is plain JavaScript with no Forge dependency: a payment state machine, webhook replay with dedupe and ordering, and a policy engine. 23 tests.
 - The provider is a mock with six scenarios. A real adapter (Stripe, Paystack, Nomba) plugs in behind the same interface.
 
 ## 4:10–4:30 — Close

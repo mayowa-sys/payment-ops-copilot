@@ -22,7 +22,7 @@ src/index.js               panel resolver (reads issue, executes actions, writes
 src/actions.js             Rovo action handlers
 src/frontend/panel.jsx     UI Kit panel
 prompts/agent-prompt.md    agent instructions
-test/*.test.js             22 tests (node --test)
+test/*.test.js             23 tests (node --test)
 ```
 
 ## Demo scenarios (put the reference in the ticket summary)

@@ -148,3 +148,10 @@ test('extractReference finds the payment reference in ticket text', () => {
   assert.equal(extractReference('Customer says PAY-1002 charged twice'), 'PAY-1002');
   assert.equal(extractReference('no ref here'), null);
 });
+
+test('stored idempotency record holds no personal data', async () => {
+  const store = memoryStore();
+  await executeAction(createMockProvider(), store, { reference: 'PAY-1002', action: 'refund', amount: 15000, actor: 'Jane Doe' });
+  const saved = await store.get('exec:v2:PAY-1002:refund:15000');
+  assert.equal(saved.actor, undefined);
+});
