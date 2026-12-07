@@ -7,16 +7,16 @@
 **Tagline:** Payment support in Jira that can't refund the same charge twice.
 
 ## Inspiration
-I spend most of my time building payment systems. My main project, RailSwitch, is a billing and payment-recovery engine on Nigerian payment rails, and a big part of it is making sure a customer never gets charged twice when webhooks arrive late or more than once.
+I spend a lot of my time building software, especially payment systems. My main project, RailSwitch, is a billing and payment-recovery engine on Nigerian payment rails, and a huge part of it is making sure that a customer never gets charged twice in the even that webhooks arrive late or more than once.
 
-While building it, I realised the payment code isn't where the scariest mistakes happen. They happen in support. A customer writes in saying "you charged me twice". The agent looks at the dashboard, sees two charges, and refunds one. Except one of those charges was a retry that never went through, or the customer has already opened a chargeback with their bank, and now they get their money back twice. Or someone retries a card the bank flagged as stolen, and the merchant gets flagged for card testing.
+While building it, I realised the payment code isn't where the worst mistakes can happen. They happen in support. A customer writes in saying "you charged me twice". The agent looks at the dashboard, sees two charges, and refunds one. Except one of those charges was a retry that never went through, or the customer has already opened a chargeback with their bank, and now they get their money back twice. Or someone retries a card the bank flagged as stolen, and the merchant gets flagged for card testing.
 
 The information to avoid all of this exists. It's in the payment provider's webhooks. But nobody reads webhooks while answering a ticket, and even if they did, the webhooks arrive duplicated and out of order. So I wanted to build the thing that reads them for you, right on the ticket.
 
 ## What it does
 When a ticket comes in that mentions a payment (a reference like PAY-1234, or a Stripe `pi_…` id), Payment Ops Copilot finds that payment and rebuilds what actually happened from its webhooks. Before anyone opens the ticket, it labels it (`double-charge`, `dispute`, `hard-decline` and so on) and leaves an internal note saying what happened, what the safe next step is, and what the policy won't allow.
 
-On the ticket itself there's a panel with a plain-English summary, something like "Charged twice for invoice INV-8079: PAY-8079 and PAY-8080 each captured USD 80.00, 5 seconds apart. PAY-8080 is the duplicate." Below that it shows the payment's lifecycle and the actions you can take. Every action says whether it's allowed or blocked, and why. Refund is greyed out during an open dispute. Retry is greyed out on a stolen card.
+On the ticket itself there's a panel with a plain-English summary, something like "Charged twice for invoice INV-8079: PAY-8079 and PAY-8080 each captured USD 80.00, 5 seconds apart. PAY-8080 is the duplicate." Below that it shows the payment's lifecycle and the actions you can take. Every action says whether it's allowed or blocked, and why. Refund is disabled during an open dispute. Retry is disabled on a stolen card.
 
 The part I cared about most is that a refund happens once. If two agents click Refund at the same moment, or the network retries the request, only one refund goes through. That holds inside Jira, and it holds at Stripe too, because the app sends Stripe the same idempotency key.
 
