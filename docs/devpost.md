@@ -1,47 +1,64 @@
 # Devpost submission draft — Payment Ops Copilot
 
-> Draft. Rewrite anything that doesn't sound like you before submitting.
+> Draft for your review. Change anything that doesn't sound like you, and cut anything you wouldn't say out loud.
 
 **Category:** Apps for Specialized Industries (finance). Also entering: Best Rovo Agent.
-**Tagline:** Payment support in Jira that can't refund twice: it rebuilds what really happened from Stripe's webhooks, triages the ticket before anyone opens it, and runs every refund exactly once.
+
+**Tagline:** Payment support in Jira that can't refund the same charge twice.
 
 ## Inspiration
-I build payment-recovery systems in Lagos. The costliest mistakes I've seen weren't in the payment code. They were in support: refunding a "double charge" that was really a failed retry, retrying a stolen card (which gets merchants flagged for card testing), refunding during an open chargeback so the customer is paid twice. The facts were all in the provider's webhooks, but webhooks arrive duplicated and out of order, and nobody reads them on a ticket.
+I spend most of my time building payment systems. My main project, RailSwitch, is a billing and payment-recovery engine on Nigerian payment rails, and a big part of it is making sure a customer never gets charged twice when webhooks arrive late or more than once.
+
+While building it, I realised the payment code isn't where the scariest mistakes happen. They happen in support. A customer writes in saying "you charged me twice". The agent looks at the dashboard, sees two charges, and refunds one. Except one of those charges was a retry that never went through, or the customer has already opened a chargeback with their bank, and now they get their money back twice. Or someone retries a card the bank flagged as stolen, and the merchant gets flagged for card testing.
+
+The information to avoid all of this exists. It's in the payment provider's webhooks. But nobody reads webhooks while answering a ticket, and even if they did, the webhooks arrive duplicated and out of order. So I wanted to build the thing that reads them for you, right on the ticket.
 
 ## What it does
-- **Triages new tickets on its own.** When a ticket mentions a payment (PAY-1234 or a Stripe `pi_…` id), the app labels it (`double-charge`, `dispute`, `hard-decline`…) and adds an internal note with what happened, the safe next step and what policy blocks, before an agent opens it.
-- **Issue panel:** a plain-English summary ("Charged twice for invoice INV-701: PAY-7101 and PAY-7102 each captured USD 49.00, 3 seconds apart. PAY-7102 is the duplicate."), the payment lifecycle, and each action allowed or blocked with the policy reason.
-- **Exactly-once, end to end.** Every action atomically claims an idempotency key in Forge KVS, so two simultaneous clicks can't both run. The same key goes to Stripe as `Idempotency-Key`, so even a retried network call can't refund twice.
-- **Real Stripe data.** A Forge web trigger receives Stripe test-mode webhooks, verifies their signatures, refuses live mode, and rebuilds each payment through the same state machine. When Stripe confirms a refund or reports a dispute, the ticket gets an internal update, exactly once per fact. Tested end to end against a real Stripe sandbox: real payments, declines, a dispute and a refund.
-- **Payment risk board:** every open payment ticket, most urgent first, with the money at stake.
-- **Rovo agent:** explains a ticket, finds problem tickets across the queue, drafts a customer reply and adds internal notes. Replies follow rules computed from the payment's real state (for example, never "you've been refunded" before Stripe confirms it). It cannot move money. People click the panel's buttons, which apply the policy again.
+When a ticket comes in that mentions a payment (a reference like PAY-1234, or a Stripe `pi_…` id), Payment Ops Copilot finds that payment and rebuilds what actually happened from its webhooks. Before anyone opens the ticket, it labels it (`double-charge`, `dispute`, `hard-decline` and so on) and leaves an internal note saying what happened, what the safe next step is, and what the policy won't allow.
 
-## How we built it
-- Forge: Jira issue panel, global page and admin page (UI Kit), an issue-created trigger, a web trigger for Stripe, Forge KVS (atomic `FAIL_IF_EXISTS` claims, encrypted secrets), and a Rovo agent with four actions.
-- A Forge-independent core in JavaScript: payment state machine, webhook replay with dedupe and ordering, policy engine, narrative and triage. 49 tests with `node --test`, including concurrent clicks, customer-reply rules, newline-stripped webhook bodies, failed provider calls, signature tampering and replay, and out-of-order Stripe disputes.
-- Stripe: signature verification written from the spec (HMAC-SHA256, constant-time compare, replay window), a mapper from Stripe events to provider-neutral events, and refunds through Stripe's API.
+On the ticket itself there's a panel with a plain-English summary, something like "Charged twice for invoice INV-8079: PAY-8079 and PAY-8080 each captured USD 80.00, 5 seconds apart. PAY-8080 is the duplicate." Below that it shows the payment's lifecycle and the actions you can take. Every action says whether it's allowed or blocked, and why. Refund is greyed out during an open dispute. Retry is greyed out on a stolen card.
 
-## Challenges
-- **Rovo's model guessed the wrong payment.** On a double-charge ticket it kept looking up the *other* charge on the same invoice. Prompting didn't fix it, so the actions now read the ticket and correct the reference, and tell the model when they did.
-- **Stripe restates facts.** `refund.created` and `refund.updated` both say "a refund was requested". Event ids are derived from Stripe's object ids, so the replay counts that fact once and reports the restatement as a duplicate.
-- **Forge web triggers strip newlines from the request body.** Stripe signs its pretty-printed JSON byte for byte, so every real delivery failed verification, even though our own signed test events passed. Newlines inside JSON strings are always escaped, so every newline Stripe sent was layout. The app puts them back in their fixed positions and verifies the HMAC over the exact original bytes. That's no weaker, and there's a test that a tampered body still fails.
-- **Stripe's clock has one-second resolution.** With Stripe's dispute test card, the dispute is stamped a second *before* the capture, so the replay rejected it as impossible. A dispute or refund can only follow a capture, so one stamped within two seconds before it is moved to just after it. Anything further off is still reported as an anomaly.
-- **Stripe restates outcomes.** In test mode `refund.created` already says "succeeded", then `refund.updated` says it again, and the ticket got two confirmation notes. Each fact is now claimed atomically in KVS before a ticket is told, the same exactly-once mechanism as the refund button.
-- **JSM comments are public by default** when created through the API. Every comment the app writes is marked internal.
-- **The agent promised refunds that hadn't happened.** An early reply draft told a customer the duplicate charge "has been refunded". The timeline action now returns deterministic must-say / must-not-say rules for the payment's state, and the prompt requires following them.
-- **Check-then-write isn't exactly-once.** The first version checked the key and then wrote it; two clicks in the same millisecond could both pass. It now claims the key atomically and releases it only if the provider call fails.
+The part I cared about most is that a refund happens once. If two agents click Refund at the same moment, or the network retries the request, only one refund goes through. That holds inside Jira, and it holds at Stripe too, because the app sends Stripe the same idempotency key.
 
-## Accomplishments
-- The LLM explains; deterministic, tested code decides. There is no path where the model talks someone into an unsafe refund.
-- The app is useful before anyone opens the ticket.
+It works with real Stripe. Stripe's webhooks come into the app, it checks their signatures, refuses anything from live mode, and replays them through the same logic. When you refund from the panel, Stripe processes it, and when Stripe confirms the refund, the ticket gets a note saying so. I tested this against a real Stripe test sandbox with real payments, declines, a dispute and a refund.
 
-## What we learned
-Keeping money-moving decisions out of the model made the agent simpler to build and easier to trust. The most valuable feature was the boring one: making sure a refund happens once.
+There's also a payment risk board that lists every open payment ticket, most urgent first, with how much money is at stake.
+
+And there's a Rovo agent. You can ask it what happened on a ticket, which open tickets have payment problems, or to draft a reply to the customer. What it can't do is move money. It points you to the panel, and the panel checks the policy again before anything happens.
+
+## How I built it
+It's a Forge app. The Jira side is an issue panel, a global page for the risk board and an admin page for connecting Stripe, all in UI Kit. There's a trigger that runs when a ticket is created, a web trigger that receives Stripe's webhooks, Forge KVS for storage and secrets, and a Rovo agent with four actions.
+
+The core logic doesn't depend on Forge at all. It's plain JavaScript: a payment state machine, the webhook replay (dedupe, ordering, spotting things that shouldn't be possible), the policy rules and the plain-English summaries. That made it easy to test, and it has 49 tests covering things like two clicks at once, a provider call that fails halfway, tampered webhook signatures and disputes that arrive before the payment they're about.
+
+I wrote the Stripe signature check myself from Stripe's docs, rather than pulling in their SDK.
+
+## Challenges I ran into
+The Rovo agent kept looking up the wrong payment. On a double-charge ticket it would grab the other charge on the same invoice and explain that one instead. Rewording the prompt didn't fix it. So now the agent's actions read the ticket themselves, use the payment the ticket is actually about, and tell the model when they corrected it.
+
+The agent also once drafted a reply telling a customer their refund "has been processed" when nobody had refunded anything yet. That's exactly the kind of thing this app exists to prevent, so I couldn't leave it to the prompt. The app now works out, from the payment's real state, what a reply must and must not say, and the agent has to follow that.
+
+Connecting real Stripe turned up three problems my own test events never showed:
+- **Every real webhook failed the signature check.** It took me a while to find out why. Forge removes the line breaks from the request body before my code sees it, and Stripe signs the body with its line breaks in. Because JSON can't contain a raw line break inside a string, I could put them back in exactly the right places and check the signature against the original bytes. A tampered body still fails, and there's a test for that.
+- **A dispute showed up before its own payment.** Stripe's timestamps only go to the second, and its dispute test card opens the dispute in the same second as the charge. So the dispute looked like it happened first, and my replay rejected it as impossible. A dispute can only come after a charge, so if it's stamped up to two seconds early, the app now places it right after the charge. Anything further off still gets flagged.
+- **Tickets got the same update twice.** Stripe reports a successful refund in two separate events, so the ticket got two "refund confirmed" notes. Now each fact is recorded once in storage before any ticket hears about it, which is the same trick the Refund button uses.
+
+A smaller one: in Jira Service Management, comments created through the API are visible to the customer by default. Every note this app writes is marked internal.
+
+## Accomplishments that I'm proud of
+The model explains things, and tested code makes the decisions. There's no way to talk the agent into an unsafe refund, because the agent can't issue one.
+
+The app is useful before anyone has opened the ticket. By the time an agent looks at it, it's already labelled and explained.
+
+## What I learned
+Keeping the money decisions out of the AI made the whole thing simpler to build and much easier to trust. And the feature I'm happiest with is the least exciting one: a refund happens once.
+
+I also learned not to trust my own test events. Everything passed until real Stripe traffic arrived.
 
 ## What's next
-- More providers behind the same interface (Paystack, Adyen).
-- Dispute evidence packs assembled from the timeline.
-- SLA alerts when a disputed payment is close to its response deadline.
+- More payment providers behind the same interface, starting with Paystack.
+- Dispute evidence packs built automatically from the payment's timeline.
+- Alerts when a dispute is close to its response deadline.
 
 ## Links
 - Repo: https://github.com/mayowa-sys/payment-ops-copilot
