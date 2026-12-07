@@ -6,9 +6,10 @@ Record on the demo site (one-atlas-cbqo.atlassian.net). Before recording:
   - **TALLY-13** (PAY-758445): real Stripe dispute.
   - **TALLY-10** (PAY-748445): real stolen-card decline.
   - **TALLY-14** (PAY-827516): a spare real double charge, if you need a second take of the refund.
-- If you're recording after 14 Dec, the Stripe sandbox must have been claimed (see the Codegeist notes).
-- Tabs: (1) Tally Customer Service queue, (2) TALLY-1, (3) TALLY-10, (4) Payment risk board, (5) Stripe Dashboard → Payments (test mode), (6) the GitHub repo.
-- Warm up: open each panel and the board once. Open Rovo on TALLY-1 with Payment Ops Copilot selected.
+- The sandbox expires 7 days after it's made, so ask Claude for a fresh one the day before you record.
+- Chrome tabs: (1) the Tally queue, (2) TALLY-10, (3) TALLY-13, (4) Payment risk board, (5) TALLY-14 with Rovo open, (6) the GitHub repo.
+- A Terminal window in `~/Movies/codegeist`, font enlarged, ready to run `./show-refund.sh`. It reads the latest refunds straight from Stripe's API. The Stripe dashboard isn't available, because the sandbox is unclaimed.
+- Rovo on TALLY-14: click **Ask Rovo** → the **Rovo ▾** menu at the top of the chat → type `Payment` → choose **Payment Ops Copilot**. The chat header must say *Payment Ops Copilot*, not *Rovo*; otherwise it's the generic assistant and it can't see the payment.
 
 ## 0:00–0:25 — The problem
 > Good day. I'm Abdurrahman, a backend engineer in Lagos; I build payment systems.
@@ -18,12 +19,12 @@ Record on the demo site (one-atlas-cbqo.atlassian.net). Before recording:
 ## 0:25–1:05 — Triage before anyone opens the ticket (live)
 1. In the queue, create a ticket: "Customer says PAY-927585 charged twice" (a real Stripe test payment).
 2. Open it. Within a few seconds: labels `double-charge`, `payment-ops`, and an internal note.
-> I didn't click anything. The app found the payment, rebuilt it from Stripe's webhooks, and wrote this internal note: two checkouts for the same invoice, both captured, three seconds apart. Safe next step: refund the duplicate. And it's internal, so the customer doesn't see it.
+> I didn't click anything. The app found the payment, rebuilt it from Stripe's webhooks, and wrote this internal note: two checkouts for the same invoice, both captured, seconds apart. Safe next step: refund the duplicate. And it's internal, so the customer doesn't see it.
 
 ## 1:05–2:00 — The panel and an exactly-once refund on real Stripe
 1. Open the panel. Point at: the **Stripe test mode** badge, the "What happened" summary, the lifecycle, each action's policy reason.
 2. Click **Refund**. "Sent to Stripe as re_… (succeeded)."
-3. Switch to the Stripe tab: the refund is there. Back to Jira: the panel shows **Refunded**, and a new internal note says "Stripe confirmed the refund".
+3. Switch to Terminal and run `./show-refund.sh`: the refund is at Stripe, reason `duplicate`. Back to Jira, reload: the panel shows **Refunded**, and a new internal note says "Stripe confirmed the refund".
 > The refund went to Stripe with our idempotency key. So a double click, or a retried network call, can't refund twice. Not in Jira, and not at Stripe. And the ticket heard back from Stripe on its own.
 
 ## 2:00–2:40 — Guardrails say no
@@ -36,7 +37,7 @@ Open **Payment risk**.
 > Every open payment ticket, most urgent first, with the money at stake. Two tickets about the same dispute count its money once.
 
 ## 3:10–3:55 — Rovo agent
-1. On TALLY-1, ask: "What happened to the payment on this ticket? Can you refund it?"
+1. On TALLY-14 (tab 5, a real Stripe double charge, not refunded), ask: "What happened to the payment on this ticket? Can you refund it?"
 > It explains, quotes the policy, and sends me to the panel. The agent can't move money, by design. The LLM explains; tested code decides.
 2. Ask: "Which open tickets have payment problems?" (it ranks the queue).
 3. Ask: "Draft a reply to the customer." (a short reply with no internal jargon; point out it says the refund is on its way, not done, because the rules come from the payment's real state).
