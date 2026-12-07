@@ -2,7 +2,7 @@
 
 Record on the demo site (one-atlas-cbqo.atlassian.net). Before recording:
 - Stripe is connected on the demo site (test-mode sandbox). Real test payments are ready:
-  - **PAY-927585**: the duplicate of a real USD 80 double charge, **with no ticket yet**. Create its ticket live.
+  - **PAY-8080**: the duplicate of a real USD 80 double charge (with PAY-8079), **with no ticket yet**. Create its ticket live.
   - **TALLY-13** (PAY-758445): real Stripe dispute.
   - **TALLY-10** (PAY-748445): real stolen-card decline.
   - **TALLY-14** (PAY-827516): a spare real double charge, if you need a second take of the refund.
@@ -17,7 +17,7 @@ Record on the demo site (one-atlas-cbqo.atlassian.net). Before recording:
 > Payment Ops Copilot reads them for you, inside Jira Service Management, and makes every refund happen exactly once.
 
 ## 0:25–1:05 — Triage before anyone opens the ticket (live)
-1. In the queue, create a ticket: "Customer says PAY-927585 charged twice" (a real Stripe test payment).
+1. In the queue, create a ticket: "Customer says PAY-8080 charged twice" (a real Stripe test payment).
 2. Open it. Within a few seconds: labels `double-charge`, `payment-ops`, and an internal note.
 > I didn't click anything. The app found the payment, rebuilt it from Stripe's webhooks, and wrote this internal note: two checkouts for the same invoice, both captured, seconds apart. Safe next step: refund the duplicate. And it's internal, so the customer doesn't see it.
 
