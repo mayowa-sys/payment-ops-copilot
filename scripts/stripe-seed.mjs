@@ -6,7 +6,7 @@
 //
 // It refuses live keys. Test payment methods come from Stripe's docs (pm_card_*).
 const key = process.env.STRIPE_API_KEY ?? '';
-if (!/^(sk|rk)_test_/.test(key)) {
+if (!/^(sk|rk[a-z]*)_test_/.test(key)) {
   console.error('STRIPE_API_KEY must be a test-mode key (sk_test_… or rk_test_…).');
   process.exit(1);
 }

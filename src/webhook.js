@@ -1,5 +1,6 @@
 // Forge web trigger for Stripe webhooks.
-import { verifyStripeSignature } from './stripe/signature.js';
+import { kvs } from '@forge/kvs';
+import { verifyStripeWebhook } from './stripe/signature.js';
 import { ingestStripeEvent } from './stripe/store.js';
 import { stripeWebhookSecret } from './settings.js';
 import { contextFor } from './data.js';
@@ -17,11 +18,24 @@ const header = (headers, name) => {
   return Array.isArray(v) ? v[0] : v;
 };
 
+// Stripe restates facts (refund.created and refund.updated can both say "refund succeeded").
+// Each fact's eventId is claimed atomically, so tickets hear about it exactly once.
+const NOTIFIED = 'stripe:notified:';
+async function claimFact(eventId) {
+  try {
+    await kvs.set(`${NOTIFIED}${eventId}`, true, { keyPolicy: 'FAIL_IF_EXISTS' });
+    return true;
+  } catch (e) {
+    if (await kvs.get(`${NOTIFIED}${eventId}`)) return false;
+    throw e;
+  }
+}
+
 const jqlQuote = (s) => `"\\"${String(s).replace(/["\\]/g, '')}\\""`;
 
 export async function stripeWebhook(request) {
   const raw = request.body ?? '';
-  const check = verifyStripeSignature(raw, header(request.headers, 'stripe-signature'), await stripeWebhookSecret());
+  const check = verifyStripeWebhook(raw, header(request.headers, 'stripe-signature'), await stripeWebhookSecret());
   if (!check.ok) {
     console.warn(`stripe webhook refused: ${check.reason}`);
     return reply(400, { error: check.reason });
@@ -38,16 +52,24 @@ export async function stripeWebhook(request) {
   console.log(`stripe ${evt.type} ${evt.id}: ${result.ignored ? 'ignored' : `${result.reference} +${result.events.length} events`}`);
 
   // Close the loop: tell any open ticket about this payment what Stripe just reported.
-  const notify = (result.events ?? []).map((e) => e.type).filter((t) => NOTIFY_EVENTS.includes(t));
-  if (notify.length && result.reference) {
+  const facts = (result.events ?? []).filter((e) => NOTIFY_EVENTS.includes(e.type));
+  if (facts.length && result.reference) {
+    const claimed = [];
     try {
-      const issues = await searchIssues(`text ~ ${jqlQuote(result.reference)} AND statusCategory != Done`, 'app', 10);
-      if (issues.length) {
-        const ctx = await contextFor(result.reference);
-        await Promise.all(issues.map((i) => addInternalComment(i.key, stripeUpdateComment(ctx, [...new Set(notify)]), 'app')));
+      for (const f of facts) if (await claimFact(f.eventId)) claimed.push(f);
+      if (claimed.length) {
+        const issues = await searchIssues(`text ~ ${jqlQuote(result.reference)} AND statusCategory != Done`, 'app', 10);
+        if (issues.length) {
+          const ctx = await contextFor(result.reference);
+          const types = [...new Set(claimed.map((f) => f.type))];
+          await Promise.all(issues.map((i) => addInternalComment(i.key, stripeUpdateComment(ctx, types), 'app')));
+        }
       }
     } catch (e) {
+      // Let Stripe's retry deliver the update instead of losing it.
+      await Promise.all(claimed.map((f) => kvs.delete(`${NOTIFIED}${f.eventId}`).catch(() => {})));
       console.warn(`ticket update failed: ${e.message}`);
+      return reply(503, { error: 'stored, but ticket update failed; retry' });
     }
   }
   return reply(200, { received: true, ...(result.ignored ? { ignored: true } : { reference: result.reference }) });

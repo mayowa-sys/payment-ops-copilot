@@ -16,7 +16,7 @@ export async function stripeApiKey() {
 /** Test-mode keys only: this app must never be able to move real money. */
 export function validateApiKey(key) {
   if (!key) return null;
-  if (!/^(sk|rk)_test_[A-Za-z0-9]+$/.test(key)) return 'Only Stripe test-mode keys (sk_test_… or rk_test_…) are accepted.';
+  if (!/^(sk|rk[a-z]*)_test_[A-Za-z0-9]+$/.test(key)) return 'Only Stripe test-mode keys (sk_test_… or rk_test_…) are accepted.';
   return null;
 }
 

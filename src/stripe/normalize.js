@@ -6,7 +6,7 @@
 // counts the other as a duplicate.
 import { toMajor } from '../core/money.js';
 
-const iso = (sec) => new Date(Number(sec) * 1000).toISOString();
+const iso = (sec) => (Number.isFinite(Number(sec)) && sec != null ? new Date(Number(sec) * 1000) : new Date()).toISOString();
 const idOf = (x) => (typeof x === 'string' ? x : x?.id ?? null);
 
 export const HANDLED_EVENTS = [
@@ -104,6 +104,24 @@ export function normalizeStripeEvent(evt) {
   }
 }
 
+// Stripe timestamps are whole seconds, and test cards like pm_card_createDispute open the
+// dispute in the same second as the capture, so the dispute can be stamped a second
+// *before* the payment_intent.succeeded event. A dispute or refund can only follow a
+// capture, so one stamped at most CLOCK_SKEW_MS before the first capture is moved to just
+// after it. Anything further off is left alone and the replay reports it as an anomaly.
+const CLOCK_SKEW_MS = 2000;
+const AFTER_CAPTURE = /^(dispute|refund)\./;
+
+export function alignToCapture(events) {
+  const capture = events.filter((e) => e.type === 'charge.succeeded').map((e) => Date.parse(e.occurredAt)).sort((a, b) => a - b)[0];
+  if (capture === undefined) return events;
+  return events.map((e) => {
+    const t = Date.parse(e.occurredAt);
+    if (!AFTER_CAPTURE.test(e.type) || t > capture || capture - t > CLOCK_SKEW_MS) return e;
+    return { ...e, occurredAt: new Date(capture + 1).toISOString() };
+  });
+}
+
 /**
  * Builds createMockProvider-style overrides from stored Stripe records.
  * @param {object[]} payments  stored paymentFromIntent() records
@@ -113,7 +131,7 @@ export function stripeOverrides(payments, eventsByIntent) {
   const out = { payments: {}, events: {}, invoices: {} };
   for (const p of payments) {
     out.payments[p.reference] = p;
-    out.events[p.reference] = eventsByIntent[p.stripeId] ?? [];
+    out.events[p.reference] = alignToCapture(eventsByIntent[p.stripeId] ?? []);
   }
   // The billing system's view of each invoice: what checkout told us, else derived.
   const byInvoice = {};
