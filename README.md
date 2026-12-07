@@ -57,6 +57,6 @@ During development, `forge tunnel` reloads the app on every code change.
 - Possible stretch goals: expose the actions through the `rovo:mcp` module (a $1.5k bonus), and a JSM queue page listing every ticket with a double-charge flag.
 
 ## Submission checklist (deadline 22 Dec 2026, 12:00 pm PT, which is 9:00 pm Lagos time)
-- [ ] App deployed, with an installation link that works on a fresh site
+- [x] App deployed to production, with an installation link (in docs/devpost.md)
 - [ ] Demo video under 5 minutes, public on YouTube: the problem, the panel on 3 scenarios, the agent conversation, guardrails blocking an unsafe action
 - [ ] Devpost submission: the category, a description, the repo link and the install link
