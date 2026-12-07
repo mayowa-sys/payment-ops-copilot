@@ -1,0 +1,20 @@
+{
+  "name": "payment-ops-copilot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Forge app for Jira Service Management: payment timeline, guardrailed next actions and a Rovo agent for payment support tickets.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "lint": "forge lint"
+  },
+  "dependencies": {
+    "@forge/api": "latest",
+    "@forge/bridge": "latest",
+    "@forge/kvs": "latest",
+    "@forge/react": "latest",
+    "@forge/resolver": "latest",
+    "react": "^18.3.1"
+  }
+}
