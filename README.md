@@ -5,7 +5,7 @@ A Forge app for **Jira Service Management** that helps payment support teams han
 - **Issue panel:** rebuilds the payment's lifecycle from provider webhooks. It ignores duplicate events, handles out-of-order ones, and shows the current state, the timeline and any anomalies.
 - **Guardrails:** each action (retry, refund, mark invoice paid, escalate) is allowed or blocked, with a plain-English reason. For example, a hard decline is never retried, a refund is blocked during an open dispute, and a retry is blocked once another payment has already paid the invoice.
 - **Exactly-once execution:** every action runs through an idempotency key, so a double click or a retried request can't refund twice. Each action leaves an audit comment on the ticket.
-- **Rovo agent:** investigates the ticket with three actions (timeline, safe actions, log decision), explains what happened, and recommends the next safe step. The agent **cannot move money**. A human uses the panel buttons, and those re-check the guardrails.
+- **Rovo agent:** explains what happened using three actions (Get payment timeline, Get support policy, Add summary comment). The agent **cannot move money**. A human uses the panel buttons, and those re-check the guardrails.
 
 Built for Codegeist 2026, in the *Apps for Specialized Industries* category (finance). It also targets the *Best Rovo Agent* bonus.
 
@@ -22,7 +22,7 @@ src/index.js               panel resolver (reads issue, executes actions, writes
 src/actions.js             Rovo action handlers
 src/frontend/panel.jsx     UI Kit panel
 prompts/agent-prompt.md    agent instructions
-test/core.test.js          15 tests (node --test)
+test/*.test.js             18 tests (node --test)
 ```
 
 ## Demo scenarios (put the reference in the ticket summary)
