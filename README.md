@@ -1,62 +1,82 @@
 # Payment Ops Copilot
 
-A Forge app for **Jira Service Management** that helps payment support teams handle "I was charged twice" and "my payment failed" tickets safely.
+**Payment support for Jira Service Management that can't refund twice.**
 
-- **Issue panel:** rebuilds the payment's lifecycle from provider webhooks. It ignores duplicate events, handles out-of-order ones, and shows the current state, the timeline and any anomalies.
-- **Guardrails:** each action (retry, refund, mark invoice paid, escalate) is allowed or blocked, with a plain-English reason. For example, a hard decline is never retried, a refund is blocked during an open dispute, and a retry is blocked once another payment has already paid the invoice.
-- **Exactly-once execution:** every action runs through an idempotency key, so a double click or a retried request can't refund twice. Each action leaves an audit comment on the ticket.
-- **Rovo agent:** explains what happened using three actions (Get payment timeline, Get support policy, Add summary comment). The agent **cannot move money**. A human uses the panel buttons, and those re-check the guardrails.
+"I was charged twice." "My payment failed." These tickets are where support teams lose money: refunding a "double charge" that was really a failed retry, retrying a stolen card, refunding during an open chargeback. The facts are in the payment provider's webhooks, but those arrive duplicated and out of order, and nobody reads them on a ticket.
 
-Built for Codegeist 2026, in the *Apps for Specialized Industries* category (finance). It also targets the *Best Rovo Agent* bonus.
+Payment Ops Copilot rebuilds what really happened from the webhooks, tells the agent the safe next step in plain English, and makes every money-moving action run exactly once, from the button all the way to Stripe.
 
-> Demo data only: `src/core/mockProvider.js` is a synthetic provider with six scenarios. No real payments or customer data are involved.
+## What it does
 
-## Layout
+| | |
+|---|---|
+| **Auto-triage** | The moment a ticket is created, the app finds the payment (PAY-1234 or a Stripe `pi_…` id), labels the ticket (`double-charge`, `dispute`, `hard-decline`, `invoice-out-of-sync`…) and adds an internal note: what happened, the safe next step, and what policy blocks. |
+| **Issue panel** | A plain-English summary, the payment lifecycle, money captured/refunded, and each action allowed or blocked with the policy reason. |
+| **Exactly-once actions** | Refund, retry, mark invoice paid, escalate. Each claims an idempotency key atomically in Forge KVS (`FAIL_IF_EXISTS`), so two simultaneous clicks can't both run. The same key is sent to Stripe as `Idempotency-Key`. |
+| **Real Stripe (test mode)** | A Forge web trigger receives Stripe webhooks, verifies their signatures (HMAC-SHA256, constant-time, 5-minute replay window) and refuses live-mode events. Refund calls Stripe's API; Stripe's webhook then confirms it on the ticket. |
+| **Closed loop** | When Stripe reports a refund or a dispute, every open ticket about that payment gets an internal update. |
+| **Payment risk board** | One page listing every open payment ticket, most urgent first, with the money at stake (each payment counted once). |
+| **Rovo agent** | Explains a ticket's payment, finds problem tickets across the queue, drafts a customer reply, and adds summary notes. It **cannot move money**: people click the panel's buttons, which re-check policy. |
+| **Internal by default** | In JSM, comments added through the API are public to the customer. Every comment this app writes is marked internal. |
+
+Without Stripe, everything runs on six built-in demo scenarios, so the app works the moment it's installed.
+
+## How it's built
+
 ```
-manifest.yml               Forge modules: jira:issuePanel, rovo:agent, 3 actions
-src/core/payment.js        state machine + webhook replay (dedupe, ordering, anomalies)
-src/core/policy.js         guardrails + recommendation engine
-src/core/service.js        builds context; exactly-once executeAction
-src/core/mockProvider.js   synthetic payments, events, invoices
-src/index.js               panel resolver (reads issue, executes actions, writes audit comment)
-src/actions.js             Rovo action handlers
-src/frontend/panel.jsx     UI Kit panel
-prompts/agent-prompt.md    agent instructions
-test/*.test.js             23 tests (node --test)
+src/core/            Forge-independent, fully tested
+  payment.js         state machine + webhook replay (dedupe, ordering, anomalies)
+  policy.js          guardrails + recommendation
+  service.js         context building; exactly-once executeAction (claim → perform → release on failure)
+  narrative.js       plain-English summary, triage labels, board ranking
+  money.js           minor/major units, zero-decimal currencies, formatting
+  mockProvider.js    six demo scenarios
+src/stripe/
+  signature.js       Stripe-Signature verification
+  normalize.js       Stripe events → provider-neutral events (ids from Stripe objects, so restated facts dedupe)
+  store.js           per-delivery storage in Forge KVS (no read-modify-write races)
+  api.js             refund / retry with Idempotency-Key; refuses live-mode objects
+src/webhook.js       web trigger: verify → store → update matching tickets
+src/triage.js        avi:jira:created:issue trigger
+src/index.js         resolvers: panel, board, admin settings (settings refused outside the admin page)
+src/actions.js       Rovo actions
+src/frontend/        panel, risk board, settings (UI Kit)
+scripts/
+  stripe-seed.mjs    creates real Stripe test-mode payments for each scenario
+  simulate-stripe.mjs sends signed Stripe-format events (no Stripe account needed)
 ```
 
-## Demo scenarios (put the reference in the ticket summary)
-| Ref | Scenario | Expected recommendation |
-|---|---|---|
-| PAY-1002 | Two checkouts both succeeded for INV-501 | Refund 15000 (double charge) |
-| PAY-2001 | Insufficient funds | Retry (after backoff) |
-| PAY-3001 | Stolen card | Retry blocked; escalate for a new payment method |
-| PAY-4001 | Open dispute | Refund blocked; respond to the dispute |
-| PAY-5001 | Provider paid, invoice still "open" | Mark invoice paid (don't charge again) |
-| PAY-6001 | Duplicated and out-of-order webhooks | None: it resolves to one clean success |
+The core has no Forge dependency: 39 tests with `node --test`, covering concurrent clicks, failed provider calls, signature tampering and replay, Stripe event mapping, out-of-order disputes and the board's arithmetic.
 
-## Run the tests
 ```bash
 npm test
 ```
 
-## Set up and deploy (about 15 minutes)
-1. Forge needs **Node 22 or 24**, but this Mac has Node 20. Install Node 22 with `nvm install 22 && nvm use 22`, or with `brew install node@22`.
-2. Create a free Atlassian Cloud developer site at https://developer.atlassian.com/cloud/. Add Jira Service Management and Rovo.
-3. Create an API token at https://id.atlassian.com/manage-profile/security/api-tokens, then run `forge login`.
-4. Run `forge register` to replace the placeholder `app.id` in manifest.yml.
-5. Run `forge lint`, then `forge deploy`.
-6. Run `forge install`, pick Jira, and enter your site URL.
-7. In your JSM project, create tickets such as "Customer says PAY-1002 charged twice". Open each one and you'll see the panel. Ask the Rovo agent "Was this customer charged twice?"
+## Demo scenarios (built in)
+| Ref | Scenario | Safe next step |
+|---|---|---|
+| PAY-1002 | Two checkouts both succeeded for INV-501 | Refund (double charge) |
+| PAY-2001 | Insufficient funds | Retry after backoff |
+| PAY-3001 | Stolen card | Retry blocked; escalate |
+| PAY-4001 | Open dispute | Refund blocked; respond to the dispute |
+| PAY-5001 | Provider paid, invoice still "open" | Mark invoice paid |
+| PAY-6001 | Duplicated and out-of-order webhooks | Nothing: resolves to one clean success |
 
-During development, `forge tunnel` reloads the app on every code change.
+## Connect Stripe (test mode, optional)
+1. Jira settings → Apps → **Payment Ops Copilot**. Copy the webhook URL.
+2. In Stripe (test mode): Developers → Webhooks → Add endpoint, with that URL and the events listed on the settings page.
+3. Paste the endpoint's signing secret (`whsec_…`) and, for real refunds, a test key (`sk_test_…` or a restricted `rk_test_…`). Live keys are refused. Keys are stored as encrypted Forge secrets.
+4. Create real test payments for every scenario:
+   ```bash
+   read -s STRIPE_API_KEY && export STRIPE_API_KEY && node scripts/stripe-seed.mjs
+   ```
+5. Create tickets with the printed references. They're triaged automatically.
 
-## Known limitations and next steps
-- `executeAction` checks the idempotency key and then writes it. Two exactly simultaneous clicks could both pass the check. Fix this with a KVS transaction or a conditional set before submitting. It's a good thing to talk about in the video.
-- The provider is mocked. A real adapter (Stripe, Paystack or Nomba webhooks stored in Forge SQL) would replace `mockProvider.js` behind the same interface.
-- Possible stretch goals: expose the actions through the `rovo:mcp` module (a $1.5k bonus), and a JSM queue page listing every ticket with a double-charge flag.
+## Install
+Use the installation link on the Devpost page, or deploy it yourself (Node 22, `forge register`, `forge deploy`, `forge install`).
 
-## Submission checklist (deadline 22 Dec 2026, 12:00 pm PT, which is 9:00 pm Lagos time)
-- [x] App deployed to production, with an installation link (in docs/devpost.md)
-- [ ] Demo video under 5 minutes, public on YouTube: the problem, the panel on 3 scenarios, the agent conversation, guardrails blocking an unsafe action
-- [ ] Devpost submission: the category, a description, the repo link and the install link
+## Privacy
+See [PRIVACY.md](PRIVACY.md). The app stores no personal data. It talks only to Atlassian and, if you connect it, Stripe's test-mode API.
+
+## Built for Codegeist 2026
+Apps for Specialized Industries (finance), and the Best Rovo Agent bonus.

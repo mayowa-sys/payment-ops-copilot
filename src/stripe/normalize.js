@@ -31,7 +31,8 @@ export function paymentFromIntent(pi) {
     invoiceId: md.invoice || idOf(pi.invoice) || pi.id,
     amount: toMajor(pi.amount, currency),
     currency,
-    customer: md.customer_name || idOf(pi.customer) || 'Stripe customer',
+    // No customer name or id is kept: the app doesn't need personal data to do its job.
+    customer: 'Stripe customer',
     // The merchant's own billing system status, when the checkout passes it along.
     billingStatus: md.billing_status || null,
   };

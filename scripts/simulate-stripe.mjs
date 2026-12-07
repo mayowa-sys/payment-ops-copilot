@@ -14,7 +14,7 @@ if (!url || !secret) {
 const now = () => Math.floor(Date.now() / 1000);
 const pi = (id, ref, invoice, extra = {}) => ({
   id, object: 'payment_intent', amount: 4900, amount_received: 4900, currency: 'usd', created: now(), livemode: false,
-  latest_charge: `ch_${id.slice(3)}`, metadata: { reference: ref, invoice, customer_name: 'Test customer' }, ...extra,
+  latest_charge: `ch_${id.slice(3)}`, metadata: { reference: ref, invoice }, ...extra,
 });
 const evt = (id, type, object, created = now()) => ({ id, object: 'event', type, created, livemode: false, data: { object } });
 

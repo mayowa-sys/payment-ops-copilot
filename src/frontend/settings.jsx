@@ -57,7 +57,7 @@ function App() {
 
   return (
     <Stack space="space.300">
-      <Heading size="large">Payment Ops Copilot: connect Stripe (test mode)</Heading>
+      <Heading size="medium">Connect Stripe (test mode)</Heading>
       <Text>
         Without Stripe the app runs on its six built-in demo scenarios. Connect a Stripe sandbox and the panel, the risk board, triage and the Rovo agent work on real test-mode payments, and Refund calls Stripe with an idempotency key.
       </Text>

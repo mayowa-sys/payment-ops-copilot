@@ -183,3 +183,9 @@ test('two tickets about the same payment count its money once', () => {
   assert.equal(board.tickets.length, 2);
   assert.deepEqual(board.atStake, { NGN: 20000 });
 });
+
+test('no customer name from Stripe metadata is kept', () => {
+  const n = normalizeStripeEvent(evt('evt_p', 'payment_intent.succeeded', pi('pi_G1234567890', { metadata: { reference: 'PAY-7701', invoice: 'INV-707', customer_name: 'Ada Lovelace' } }), T));
+  assert.equal(n.payment.customer, 'Stripe customer');
+  assert.ok(!JSON.stringify(n).includes('Ada'));
+});
