@@ -10,6 +10,16 @@ export function extractReference(text) {
   return m ? m[0] : null;
 }
 
+// The model sometimes passes a related reference (e.g. the other payment on the same invoice).
+// When the agent runs on a ticket, the ticket's own reference wins unless the model's also appears on it.
+export function resolveReference(modelRef, text) {
+  const asked = String(modelRef ?? '').trim().toUpperCase();
+  const onTicket = extractReference(text);
+  if (!onTicket) return asked;
+  if (asked && text.includes(asked)) return asked;
+  return onTicket;
+}
+
 export function buildContext(provider, reference, now = new Date()) {
   const payment = provider.getPayment(reference);
   if (!payment) return { found: false, reference };

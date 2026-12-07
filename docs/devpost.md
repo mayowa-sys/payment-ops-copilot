@@ -16,7 +16,7 @@ I build payment-recovery systems in Lagos. The costliest bugs I've seen weren't 
 
 ## How we built it
 - Forge (Jira issue panel with UI Kit, `rovo:agent` with three actions, Forge KVS).
-- A Forge-independent core in JavaScript: a payment state machine, webhook replay, and a policy engine. 18 tests with `node --test`.
+- A Forge-independent core in JavaScript: a payment state machine, webhook replay, and a policy engine. 22 tests with `node --test`.
 - A mock provider with six scenarios: double charge, insufficient funds, stolen card, open dispute, paid-but-invoice-open, and duplicated/out-of-order webhooks.
 
 ## Challenges
